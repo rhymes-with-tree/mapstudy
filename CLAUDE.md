@@ -62,7 +62,7 @@ Also on GitHub Pages, from `docs/` on `main`: https://rhymes-with-tree.github.io
 
 Any country whose name you saw becomes "exposed" and sits out of reviews for 10 minutes. Names are seen by tapping countries after an answer, in Browse, as a named wrong pick, or by drilling it.
 
-- If an exposed country has to be shown anyway and you get it right, it doesn't count: "Correct, but not counted," and it comes back when the 10 minutes are up.
+- If an exposed country has to be shown anyway and you get it right, it doesn't count: "Correct, but not counted," says why (tapped, clicked by mistake, or drilled), and it comes back when the 10 minutes are up.
 - A miss's own reveal does not expose that country, because it is in normal relearning.
 - Exposure is kept in memory only and resets on reload.
 
@@ -75,7 +75,7 @@ Any country whose name you saw becomes "exposed" and sits out of reviews for 10 
 - **Drill this view:** quizzes only the countries whose main-body centroid is on screen.
   - It ignores due dates and doesn't change the schedule.
   - A country clears when found on the first try. Misses come back 2–3 cards later.
-  - When a drill ends, all drilled countries are exposed.
+  - When a drill ends, the countries it got to are exposed. The ones it never asked about are not.
 - **Mix-ups:** wrong picks are counted as pairs in `state.confusions`. Progress lists them with a Drill button per pair and a "Drill all of these" button.
 - **Browse:** tap countries to see names, with no quiz. Exposure applies.
 - **Sessions:** stop after 15 or 30 cards, or 10 or 20 minutes. The summary shows answered, right first time, mix-ups, and how many are due in the next 24 hours.

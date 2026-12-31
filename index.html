@@ -448,9 +448,11 @@ function updateCounts(){ const c = counts(); document.getElementById("nNew").tex
 let lastCode = null;
 /* Exposure: a country whose name you just looked up (tapped while studying, or named as your wrong pick)
    would be a free answer for a while, so it sits out for EXPOSE_MS. A miss's own reveal is normal relearning and doesn't count. */
-const EXPOSE_MS = 10*MIN; const exposed = {};
-function expose(code){ if (!drill && code && NAMES[code] && code !== current) exposed[code] = Date.now(); }
-function exposedLeft(code){ const t = exposed[code]; return t ? Math.max(0, t + EXPOSE_MS - Date.now()) : 0; }
+const EXPOSE_MS = 10*MIN; const exposed = {}; // code: {t: when, why: "tap" | "wrong" | "drill"}
+function expose(code, why){ if (!code || !NAMES[code] || code === current) return;
+  if (drill){ if (drill.codes.includes(code)) drill.seen.add(code); return; }
+  exposed[code] = {t: Date.now(), why}; }
+function exposedLeft(code){ const e = exposed[code]; return e ? Math.max(0, e.t + EXPOSE_MS - Date.now()) : 0; }
 function pickCard(){
   const all = deckCodes(); const fresh = all.filter(c => !exposedLeft(c));
   return pickFrom(fresh) || pickFrom(all);
@@ -785,8 +787,8 @@ let current = null, mode = "idle"; // idle | asking | answered | done
 const findEl = document.getElementById("find"), sheet = document.getElementById("sheet"), askbar = document.getElementById("askbar");
 /* Drill: quiz only the countries on screen. It ignores due dates and doesn't change the schedule.
    Each country has to be found first try once to clear; misses come back a few cards later.
-   When the drill ends, every drilled country sits out of regular reviews for 10 minutes. */
-let drill = null; // {codes, queue, cleared:Set}
+   When the drill ends, the countries it got to sit out of regular reviews for 10 minutes. */
+let drill = null; // {codes, queue, cleared:Set, seen:Set (asked and answered, or named)}
 function visibleCodes(){
   const out = [];
   for (const code of Object.keys(NAMES)){ const f = featByCode[code]; if (!f) continue;
@@ -813,7 +815,7 @@ function offerDrill(){
 function startDrill(codes, v){
   if (codes.length < 1) return;
   if (anim){ cancelAnimationFrame(anim); anim = null; }
-  drill = {codes, queue: shuffle(codes.slice()), cleared: new Set(), view: v};
+  drill = {codes, queue: shuffle(codes.slice()), cleared: new Set(), seen: new Set(), view: v};
   document.getElementById("endDrill").hidden = false;
   animateTo(v); nextCard();
 }
@@ -826,7 +828,7 @@ function frameCodes(codes){
 function shuffle(a){ for (let i = a.length - 1; i > 0; i--){ const j = Math.floor(Math.random()*(i+1)); [a[i],a[j]] = [a[j],a[i]]; } return a; }
 function endDrill(){
   if (!drill) return;
-  for (const c of drill.codes) exposed[c] = Date.now();
+  for (const c of drill.seen) exposed[c] = {t: Date.now(), why: "drill"};
   drill = null; document.getElementById("endDrill").hidden = true; nextCard();
 }
 function drillNext(){
@@ -893,7 +895,7 @@ function onMapClick(sx, sy){
     const hit = resolveClick(hitTest(sx, sy)); const lab = document.getElementById("studyLabel");
     if (!hit){ lab.hidden = true; return; }
     lab.textContent = pickedName(hit); lab.style.left = sx + "px"; lab.style.top = sy + "px"; lab.hidden = false;
-    expose(hit); return;
+    expose(hit, "tap"); return;
   }
   if (mode !== "asking") return;
   if (Date.now() < clickReadyAt) return;
@@ -908,7 +910,7 @@ function onMapClick(sx, sy){
   if (hit === current){ answerRight(); return; }
   // A territory of the country asked for (French Guiana when it's France) isn't a miss: say whose it is and let them go again
   if (hit && DEPS[hit] && DEPS[hit][1] === current){
-    expose(hit);
+    expose(hit, "wrong");
     sheet.innerHTML = `<div class="retry"><div class="verdict" style="color:var(--muted)">Close</div>That's <b>${esc(DEPS[hit][0])}</b>, which belongs to ${esc(NAMES[current])}. Try the mainland.</div>
     <div class="row"><span></span><button class="btn" id="giveUp">I don't know</button></div>`;
     sheet.hidden = false; askbar.hidden = true;
@@ -919,7 +921,7 @@ function onMapClick(sx, sy){
   if (hit && NAMES[hit] && hit !== current){ noteConfusion(current, hit); if (!wrongPicks.includes(hit)) wrongPicks.push(hit); }
   if (misses >= (state.settings.tries || 1)){ answerWrong(hit, false); return; }
   // retry: mark the wrong pick (it can't be the answer) and let them go again
-  if (hit){ marks[hit] = "wrong"; expose(hit); } draw();
+  if (hit){ marks[hit] = "wrong"; expose(hit, "wrong"); } draw();
   const left = (state.settings.tries || 1) - misses;
   const what = hit ? `That was <b>${esc(pickedName(hit))}</b>.` : "That was open water.";
   sheet.innerHTML = `<div class="retry"><div class="verdict v-wrong">Try again</div>${what}<br>Find <b>${esc(NAMES[current])}</b>. <span class="sub">${left} ${left === 1 ? "try" : "tries"} left</span></div>
@@ -948,6 +950,7 @@ function drillRight(){
   mode = "answered"; askbar.hidden = true;
   const keep = {}; for (const k in marks) if (marks[k] === "wrong") keep[k] = "wrong";
   marks = Object.assign(keep, {[current]:"right"}); draw();
+  drill.seen.add(current);
   if (misses){ requeue(current); } else drill.cleared.add(current);
   sheet.innerHTML = `<div class="msg"><div class="verdict v-right">${misses ? "Correct on try " + (misses+1) + " · it'll come back" : "Correct · cleared"}</div><b>${esc(NAMES[current])}</b></div>`;
   sheet.hidden = false;
@@ -970,7 +973,7 @@ function answerWrong(hit, gaveUp){
   const keep = {}; for (const k in marks) if (marks[k] === "wrong") keep[k] = "wrong";
   marks = Object.assign(keep, {[current]:"target"}); if (hit && hit !== current) marks[hit] = "wrong";
   ring = {code:current, color:"target"};
-  expose(hit); const f = featByCode[current]; if (f) frameFeature(f);
+  expose(hit, "wrong"); const f = featByCode[current]; if (f) frameFeature(f);
   const picked = gaveUp ? "" : (hit ? `You picked <b>${esc(pickedName(hit))}</b>.<br>` : "That was open water.<br>");
   const dir = gaveUp ? "" : missLine();
   const nxt = fmtSpan(schedule(card(current), 1, Date.now()).due - Date.now());
@@ -984,7 +987,7 @@ function drillWrong(hit, gaveUp){
   const keep = {}; for (const k in marks) if (marks[k] === "wrong") keep[k] = "wrong";
   marks = Object.assign(keep, {[current]:"target"}); if (hit && hit !== current) marks[hit] = "wrong";
   ring = {code:current, color:"target"};
-  requeue(current);
+  drill.seen.add(current); expose(hit, "wrong"); requeue(current);
   const picked = gaveUp ? "" : (hit ? `You picked <b>${esc(pickedName(hit))}</b>.<br>` : "That was open water.<br>");
   const dir = gaveUp ? "" : missLine(); draw();
   sheet.innerHTML = `<div class="msg"><div class="verdict v-wrong">${gaveUp ? "Here it is" : "Not quite"}</div>${picked}${dir}<b>${esc(NAMES[current])}</b> is circled. <span class="sub">It comes back in a few cards.</span></div>
@@ -996,7 +999,8 @@ function answerExposed(){
   mode = "answered"; askbar.hidden = true;
   marks = {[current]:"right"}; draw();
   const wait = exposedLeft(current), ago = fmtSpan(EXPOSE_MS - wait);
-  sheet.innerHTML = `<div class="msg"><div class="verdict v-right">Correct, but not counted</div><b>${esc(NAMES[current])}</b><br><span class="sub">You looked up its name ${ago} ago, so this was too easy to count. It comes back in ${fmtSpan(wait)} for a fair test.</span></div>
+  const why = {tap: `You tapped it and saw its name ${ago} ago`, wrong: `You clicked it by mistake and saw its name ${ago} ago`, drill: `You just practiced it in a drill`}[exposed[current].why];
+  sheet.innerHTML = `<div class="msg"><div class="verdict v-right">Correct, but not counted</div><b>${esc(NAMES[current])}</b><br><span class="sub">${why}, so this was too easy to count. It comes back in ${fmtSpan(wait)} for a fair test.</span></div>
   <div class="row"><span class="keys">Space to continue</span><button class="btn primary" id="cont">Continue</button></div>`;
   sheet.hidden = false;
   const btn = document.getElementById("cont");
