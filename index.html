@@ -30,8 +30,7 @@
 html,body{height:100%}
 body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:15px;overflow:hidden}
 .app{height:100%;display:grid;grid-template-rows:auto 1fr}
-/* iPhones blur what sits just below the status bar as well as under it, so where there's a status bar the header starts a little lower */
-header{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding-block:calc(8px + min(28px,env(safe-area-inset-top,0px))) 8px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));border-bottom:1px solid var(--line);background:var(--panel)}
+header{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding-block:8px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));border-bottom:1px solid var(--line);background:var(--panel)}
 .brand{font-family:var(--f-display);font-weight:800;font-size:17px;letter-spacing:-.01em;margin-right:auto;white-space:nowrap}
 .brand small{font-family:var(--f-body);font-weight:400;color:var(--muted);font-size:12px;margin-left:6px}
 .counts{display:flex;gap:10px;font-variant-numeric:tabular-nums;font-weight:700;font-size:15px}
@@ -147,6 +146,8 @@ td{padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:top}
 .sess-on{border-color:var(--accent)!important;color:var(--accent)}
 .loading{position:absolute;inset:0;display:grid;place-items:center;color:var(--muted)}
 @media (max-width:560px){
+  /* iPhones blur what sits just below the status bar. The page can't detect it (the top inset reads 0 there), so every phone-width screen gets the room */
+  header{padding-top:36px}
   .find{left:12px;right:12px;max-width:none;padding:8px 12px 10px}
   .brand small{display:none}
   .grades .btn{font-size:14px}
@@ -550,11 +551,19 @@ function resize(){
 }
 window.addEventListener("resize", resize);
 
+// On a phone the icon row and the Find card take up the top of the map and the answer buttons the bottom, so the map is
+// framed in the space between them. Fixed sizes, so the map doesn't shift with the length of each name.
+function edges(){
+  if (!matchMedia("(max-width:560px)").matches) return {t:0, b:0};
+  return {t: state.settings.findXY ? 58 : 144 + (state.settings.hint ? 20 : 0), b: 14 + 54 + (parseFloat(getComputedStyle(askbar).bottom) - 14 || 0)}; }
 function clampView(){
   const kMax = kHome*KMAX; view.k = Math.min(Math.max(view.k, kHome), kMax);
   const Wk = W0*view.k; view.x = ((view.x % Wk) + Wk) % Wk - Wk; // keep in [-W, 0)
   const Hk = H0*view.k;
-  if (Hk <= ch) view.y = (ch - Hk)/2; else view.y = Math.min(0, Math.max(ch - Hk, view.y));
+  const {t, b} = edges(), room = ch - t - b;
+  // framed between the edges, the map may also be pulled past its own top or bottom, or a region up north could never sit in the middle
+  const slack = t ? Math.min(room/2, Hk - room) : 0;
+  if (Hk <= room) view.y = t + (room - Hk)/2; else view.y = Math.min(t + slack, Math.max(ch - b - Hk - slack, view.y));
 }
 function setCenter(cx, cy, k){ view.k = k; view.x = cw/2 - cx*k; view.y = ch/2 - cy*k; clampView(); }
 function center(){ return [(cw/2 - view.x)/view.k, (ch/2 - view.y)/view.k]; }
@@ -591,9 +600,9 @@ function frameIntervals(iv, y0, y1, fill){
   for (let i = 0; i < m.length - 1; i++){ const d = m[i+1][0] - m[i][1]; if (d > gap){ gap = d; gapI = i; } }
   let x0, x1;
   if (gapI < 0){ x0 = m[0][0]; x1 = m[m.length-1][1]; } else { x0 = m[gapI+1][0]; x1 = m[gapI][1] + W0; }
-  const w = Math.max(x1 - x0, 1), h = Math.max(y1 - y0, 1);
-  const k = Math.min(Math.max(Math.min(cw/w, ch/h) * fill, kHome), kHome*KMAX);
-  return {cx: ((x0 + x1)/2) % W0, cy: (y0 + y1)/2, k};
+  const w = Math.max(x1 - x0, 1), h = Math.max(y1 - y0, 1), {t, b} = edges();
+  const k = Math.min(Math.max(Math.min(cw/w, (ch - t - b)/h) * fill, kHome), kHome*KMAX);
+  return {cx: ((x0 + x1)/2) % W0, cy: (y0 + y1)/2 - (t - b)/2/k, k};
 }
 function homeTarget(){ return (drill && drill.view) || regionTarget() || worldTarget(); }
 function afterCard(){ const z = state.settings.zoomOut; if (z === "world") animateTo(worldTarget()); else if (z !== "stay") home(); }
