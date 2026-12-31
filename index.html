@@ -76,6 +76,8 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:cro
 .askbar{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(14px + env(safe-area-inset-bottom,0px));display:flex;gap:8px}
 .askbar .btn{background:var(--panel);box-shadow:var(--shadow)}
 .drawer{position:absolute;top:0;right:0;bottom:0;width:min(440px,100%);background:var(--panel);border-left:1px solid var(--line);box-shadow:var(--shadow);overflow:auto;padding-block:16px;padding-left:20px;padding-right:max(20px,env(safe-area-inset-right,0px));display:grid;align-content:start;gap:16px;z-index:5}
+/* Their widths include their padding, or on a phone they run off the left edge */
+.drawer,.sheet{box-sizing:border-box}
 .drawer h2{font-family:var(--f-display);font-weight:800;font-size:22px;margin:0;letter-spacing:-.01em}
 .drawer .row h2{margin-right:auto}
 .field{display:grid;gap:6px}
