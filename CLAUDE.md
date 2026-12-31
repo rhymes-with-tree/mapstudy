@@ -93,6 +93,7 @@ Any country whose name you saw becomes "exposed" and sits out of reviews for 10 
 
 - Natural Earth 1 projection, fitted to 1000 units wide. Each country is pre-built as a Path2D.
 - The map wraps horizontally, so the Pacific is continuous. Maximum zoom is 4000× home.
+- On phones, the world and any framed region sit between the Find card and the answer buttons (`edges()`), not in the middle of the whole map.
 - No dots or markers. Countries are clicked by their outlines (Stellyn's request).
 - Coastlines: every outline is stroked thick first, then all land is filled, then thin borders are drawn. Only the water side of the thick stroke survives, so every coast and island gets a heavy edge.
 - Microstates (largest piece no bigger than about 1°, roughly Luxembourg-sized) get a heavy outline all the way around, including land borders.
