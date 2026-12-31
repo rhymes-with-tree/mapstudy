@@ -81,7 +81,7 @@ Any country whose name you saw becomes "exposed" and sits out of reviews for 10 
 - **Sessions:** stop after 15 or 30 cards, or 10 or 20 minutes. The summary shows answered, right first time, mix-ups, and how many are due in the next 24 hours.
 - **Undo last answer:** a button, or U / Ctrl+Z. Restores the card and any nudged neighbors.
 - **Direction of miss:** after a final wrong answer, shows distance in miles and km and a compass direction, with a dashed arrow from the click to the answer. Not shown during retries.
-- **Zoom column:** zoom in/out, drill, browse, ATL/IND/PAC centering, pin, and globe.
+- **Icon row:** across the top left of the map: zoom in/out, drill, browse, ATL/IND/PAC centering, pin, and globe.
   - The pin returns to the study area (the drill's starting view, otherwise the picked regions).
   - The globe always shows the whole world.
   - Labels show on hover, on long-press, and once on first visit.
